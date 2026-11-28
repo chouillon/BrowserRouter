@@ -244,6 +244,7 @@ struct DefaultsDetail: View {
     @EnvironmentObject var store: ConfigStore
     @EnvironmentObject var catalog: AppCatalog
     @State private var isDefaultBrowser = false
+    @State private var hasAccessibility = false
 
     private var defaultBrowser: Binding<String?> {
         Binding(
@@ -272,6 +273,20 @@ struct DefaultsDetail: View {
                         Button("Set as Default…") {
                             makeDefaultBrowser()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { refreshStatus() }
+                        }
+                    }
+                }
+                HStack {
+                    if hasAccessibility {
+                        Label("Accessibility access granted — window titles are logged", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Label("No Accessibility access — can't read which window a link came from", systemImage: "eye.slash")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Grant Access…") {
+                            requestAccessibilityAccess()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { refreshStatus() }
                         }
                     }
                 }
@@ -305,6 +320,7 @@ struct DefaultsDetail: View {
 
     private func refreshStatus() {
         isDefaultBrowser = isSelf(currentWebHandler())
+        hasAccessibility = hasAccessibilityAccess()
     }
 }
 

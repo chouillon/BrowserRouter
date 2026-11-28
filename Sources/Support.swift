@@ -63,8 +63,45 @@ struct SourceApp {
     let bundleID: String?
     let name: String
     let method: String
+    /// Title of the source app's front window when the link was clicked (needs Accessibility access).
+    var windowTitle: String? = nil
 
-    var label: String { "\(name) [\(bundleID ?? "?")] via \(method)" }
+    var label: String {
+        var text = "\(name) [\(bundleID ?? "?")] via \(method)"
+        if let windowTitle { text += "  window=\"\(windowTitle)\"" }
+        return text
+    }
+}
+
+// MARK: - Accessibility (reading the source app's window)
+
+func hasAccessibilityAccess() -> Bool {
+    AXIsProcessTrusted()
+}
+
+/// Shows the macOS prompt that sends the user to Privacy & Security → Accessibility.
+func requestAccessibilityAccess() {
+    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(options)
+}
+
+/// Focused (or main) window title of the app with this bundle ID, if Accessibility access is granted.
+func frontWindowTitle(ofApp bundleID: String?) -> String? {
+    guard let bundleID, hasAccessibilityAccess(),
+          let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else { return nil }
+    let appElement = AXUIElementCreateApplication(running.processIdentifier)
+    for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
+        var windowValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appElement, attribute as CFString, &windowValue) == .success,
+              let windowValue, CFGetTypeID(windowValue) == AXUIElementGetTypeID() else { continue }
+        let window = windowValue as! AXUIElement
+        var titleValue: CFTypeRef?
+        if AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &titleValue) == .success,
+           let title = titleValue as? String, !title.isEmpty {
+            return title
+        }
+    }
+    return nil
 }
 
 private func executablePath(for pid: pid_t) -> String? {
@@ -89,13 +126,15 @@ func detectSource(of event: NSAppleEventDescriptor?) -> SourceApp {
                 ?? executablePath(for: pid)
             if let path, let bundle = outermostAppBundle(containing: path) {
                 let name = bundle.bundleURL.deletingPathExtension().lastPathComponent
-                return SourceApp(bundleID: bundle.bundleIdentifier, name: name, method: "sender-pid")
+                return SourceApp(bundleID: bundle.bundleIdentifier, name: name, method: "sender-pid",
+                                 windowTitle: frontWindowTitle(ofApp: bundle.bundleIdentifier))
             }
         }
     }
     if let front = NSWorkspace.shared.frontmostApplication, !isSelf(front.bundleIdentifier) {
         return SourceApp(bundleID: front.bundleIdentifier,
-                         name: front.localizedName ?? "unknown", method: "frontmost")
+                         name: front.localizedName ?? "unknown", method: "frontmost",
+                         windowTitle: frontWindowTitle(ofApp: front.bundleIdentifier))
     }
     return SourceApp(bundleID: nil, name: "unknown", method: "none")
 }

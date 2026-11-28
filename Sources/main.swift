@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Open Console…", action: #selector(openConsole), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: "Set as Default Browser…", action: #selector(setDefault), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Grant Accessibility Access…", action: #selector(grantAccessibility), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Open Link Log", action: #selector(openLog), keyEquivalent: "l"))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Browser Picker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -124,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func setDefault() { makeDefaultBrowser() }
+
+    @objc func grantAccessibility() { requestAccessibilityAccess() }
 
     @objc func openLog() {
         if !FileManager.default.fileExists(atPath: logURL.path) { log("Log created") }
